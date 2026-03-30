@@ -1,0 +1,658 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>Airbest Admin Registration</title>
+  <style>
+    :root {
+      --bg-1: #f6f3ea;
+      --bg-2: #dceef0;
+      --panel: #fffdfa;
+      --ink: #132026;
+      --muted: #5f6d73;
+      --accent: #0b6e8a;
+      --accent-2: #ec8b2c;
+      --danger: #c0392b;
+      --ok: #17643a;
+      --line: #d7e0e3;
+      --shadow: 0 10px 30px rgba(19, 32, 38, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Trebuchet MS", "Lucida Sans Unicode", "Verdana", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 15% 10%, rgba(236, 139, 44, 0.22), transparent 35%),
+        radial-gradient(circle at 85% 20%, rgba(11, 110, 138, 0.18), transparent 30%),
+        linear-gradient(130deg, var(--bg-1), var(--bg-2));
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .shell {
+      max-width: 1100px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+
+    .hero,
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      animation: rise 420ms ease-out;
+    }
+
+    .hero {
+      padding: 22px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -32px;
+      bottom: -42px;
+      width: 200px;
+      height: 200px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(236, 139, 44, 0.28), transparent 70%);
+      pointer-events: none;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.6rem;
+      letter-spacing: 0.01em;
+    }
+
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      max-width: 78ch;
+      line-height: 1.45;
+    }
+
+    .card {
+      padding: 16px;
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.06rem;
+      color: var(--accent);
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+
+    .security-note {
+      margin: 8px 0 0;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .warning {
+      border-left: 4px solid var(--accent-2);
+      background: #fff7ec;
+      padding: 10px 12px;
+      border-radius: 8px;
+      color: #6f4a1c;
+      margin-top: 10px;
+      display: none;
+    }
+
+    .warning.visible {
+      display: block;
+    }
+
+    .grid {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    }
+
+    label {
+      display: block;
+      font-size: 0.84rem;
+      margin-bottom: 5px;
+      color: #274047;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    input,
+    button,
+    textarea {
+      font: inherit;
+    }
+
+    input,
+    textarea {
+      width: 100%;
+      border: 1px solid #bfd0d4;
+      border-radius: 10px;
+      padding: 9px 11px;
+      color: var(--ink);
+      background: #ffffff;
+    }
+
+    input:focus,
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(11, 110, 138, 0.15);
+    }
+
+    .sensor-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .sensor {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px;
+      background: linear-gradient(180deg, #ffffff, #f9fcfd);
+      animation: fadeSlide 280ms ease-out;
+    }
+
+    .sensor-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .sensor-title {
+      margin: 0;
+      font-size: 0.98rem;
+      color: #26434b;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    button {
+      border: 1px solid #9db1b8;
+      border-radius: 10px;
+      padding: 9px 14px;
+      background: #f5f8f9;
+      color: var(--ink);
+      cursor: pointer;
+      transition: transform 120ms ease, box-shadow 120ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px rgba(19, 32, 38, 0.15);
+    }
+
+    .primary {
+      background: linear-gradient(180deg, #0b6e8a, #095c73);
+      border-color: #095c73;
+      color: #ffffff;
+    }
+
+    .danger {
+      background: #fff3f2;
+      border-color: #f2b2ae;
+      color: var(--danger);
+    }
+
+    .status {
+      margin-top: 8px;
+      min-height: 20px;
+      font-weight: 700;
+    }
+
+    .status.ok {
+      color: var(--ok);
+    }
+
+    .status.err {
+      color: var(--danger);
+    }
+
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      background: #132026;
+      color: #e7f3f5;
+      border-radius: 10px;
+      padding: 12px;
+      max-height: 340px;
+      overflow: auto;
+      font-size: 0.85rem;
+      line-height: 1.35;
+    }
+
+    .mini {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes fadeSlide {
+      from {
+        opacity: 0;
+        transform: translateY(6px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 720px) {
+      body {
+        padding: 12px;
+      }
+
+      .hero,
+      .card {
+        border-radius: 12px;
+      }
+
+      h1 {
+        font-size: 1.3rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="hero">
+      <h1>Admin Device Registration</h1>
+      <p class="sub">Register a device and optional initial sensors via the Provisioner endpoint. This page is intentionally stateless and does not store keys in local storage, cookies, or URL parameters.</p>
+      <p class="security-note">Need add/replace/retire/list operations after onboarding? Open <a href="sensor_lifecycle.html">sensor_lifecycle.html</a>.</p>
+      <p class="security-note">Security guidance: use HTTPS, run this page only in trusted admin networks, and avoid sharing screenshots that contain API responses with one-time device keys.</p>
+      <div id="httpsWarn" class="warning">Warning: API base URL is not HTTPS. Use HTTPS in production to protect provisioning credentials.</div>
+    </section>
+
+    <section class="card">
+      <h2>Connection & Auth</h2>
+      <div class="grid">
+        <div>
+          <label for="apiBase">API Base URL (optional)</label>
+          <input id="apiBase" type="text" value="" placeholder="Leave blank to use current origin" autocomplete="off" spellcheck="false">
+        </div>
+        <div>
+          <label for="provisionerKey">Provisioner Key</label>
+          <input id="provisionerKey" type="password" autocomplete="off" spellcheck="false" placeholder="X-Provisioner-Key">
+          <div class="mini">Sent in header only. Not persisted in browser storage.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Device</h2>
+      <div class="grid">
+        <div>
+          <label for="deviceId">Device ID (optional UUID)</label>
+          <input id="deviceId" type="text" placeholder="Leave blank to auto-generate" autocomplete="off">
+        </div>
+        <div>
+          <label for="location">Location</label>
+          <input id="location" type="text" maxlength="255" placeholder="Field Site A" autocomplete="off">
+        </div>
+        <div>
+          <label for="hardwareVersion">Hardware Version (A.B.C)</label>
+          <input id="hardwareVersion" type="text" maxlength="20" placeholder="1.4.2" autocomplete="off">
+        </div>
+        <div>
+          <label for="keyLabel">Bootstrap Key Label</label>
+          <input id="keyLabel" type="text" maxlength="100" value="bootstrap" autocomplete="off">
+        </div>
+        <div>
+          <label for="keyExpiresAt">Key Expires At (optional)</label>
+          <input id="keyExpiresAt" type="datetime-local">
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Initial Sensors (Optional)</h2>
+      <div id="sensorList" class="sensor-list"></div>
+      <div class="btn-row">
+        <button id="addSensorBtn" type="button">Add Sensor Row</button>
+      </div>
+      <div class="mini">You can leave this section empty and add sensors later with lifecycle endpoints.</div>
+    </section>
+
+    <section class="card">
+      <h2>Submit</h2>
+      <div class="btn-row">
+        <button id="submitBtn" class="primary" type="button">Register Device</button>
+        <button id="clearBtn" type="button">Reset Form</button>
+      </div>
+      <div id="status" class="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card">
+      <h2>Request Preview</h2>
+      <pre id="requestPreview">{}</pre>
+    </section>
+
+    <section class="card">
+      <h2>Response</h2>
+      <div class="btn-row">
+        <button id="copyApiKeyBtn" type="button">Copy Returned api_key</button>
+      </div>
+      <pre id="responseBox">No request sent yet.</pre>
+    </section>
+  </div>
+
+  <template id="sensorTemplate">
+    <article class="sensor">
+      <div class="sensor-head">
+        <h3 class="sensor-title">Sensor</h3>
+        <button type="button" class="danger removeSensorBtn">Remove</button>
+      </div>
+      <div class="grid">
+        <div>
+          <label>Sensor ID (optional UUID)</label>
+          <input class="sensor-id" type="text" placeholder="Leave blank to auto-generate" autocomplete="off">
+        </div>
+        <div>
+          <label>Name *</label>
+          <input class="sensor-name" type="text" maxlength="255" required autocomplete="off">
+        </div>
+        <div>
+          <label>Unit</label>
+          <input class="sensor-unit" type="text" maxlength="10" placeholder="ppm" autocomplete="off">
+        </div>
+        <div>
+          <label>Type</label>
+          <input class="sensor-type" type="text" maxlength="50" placeholder="ENS" autocomplete="off">
+        </div>
+        <div>
+          <label>Firmware Version (A.B.C)</label>
+          <input class="sensor-firmware" type="text" maxlength="20" placeholder="2.0.1" autocomplete="off">
+        </div>
+        <div>
+          <label>Min</label>
+          <input class="sensor-min" type="number" step="any" placeholder="0">
+        </div>
+        <div>
+          <label>Max</label>
+          <input class="sensor-max" type="number" step="any" placeholder="100">
+        </div>
+      </div>
+    </article>
+  </template>
+
+  <script>
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const SEMVER_RE = /^\d+\.\d+\.\d+$/;
+
+    const apiBaseInput = document.getElementById('apiBase');
+    const provisionerKeyInput = document.getElementById('provisionerKey');
+    const deviceIdInput = document.getElementById('deviceId');
+    const locationInput = document.getElementById('location');
+    const hardwareVersionInput = document.getElementById('hardwareVersion');
+    const keyLabelInput = document.getElementById('keyLabel');
+    const keyExpiresAtInput = document.getElementById('keyExpiresAt');
+    const sensorList = document.getElementById('sensorList');
+    const sensorTemplate = document.getElementById('sensorTemplate');
+    const addSensorBtn = document.getElementById('addSensorBtn');
+    const submitBtn = document.getElementById('submitBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const statusBox = document.getElementById('status');
+    const requestPreview = document.getElementById('requestPreview');
+    const responseBox = document.getElementById('responseBox');
+    const copyApiKeyBtn = document.getElementById('copyApiKeyBtn');
+    const httpsWarn = document.getElementById('httpsWarn');
+
+    let lastResponse = null;
+
+    function setStatus(message, ok) {
+      statusBox.textContent = message;
+      statusBox.className = ok ? 'status ok' : 'status err';
+    }
+
+    function parseOptionalText(value) {
+      const v = value.trim();
+      return v === '' ? null : v;
+    }
+
+    function parseOptionalNumber(value) {
+      const v = value.trim();
+      return v === '' ? null : Number(v);
+    }
+
+    function toIsoOrNull(localDateTime) {
+      if (!localDateTime) {
+        return null;
+      }
+      const dt = new Date(localDateTime);
+      return Number.isNaN(dt.getTime()) ? null : dt.toISOString();
+    }
+
+    function validateUuidOrEmpty(name, value) {
+      if (value === '') {
+        return;
+      }
+      if (!UUID_RE.test(value)) {
+        throw new Error(name + ' must be a valid UUID.');
+      }
+    }
+
+    function validateSemverOrEmpty(name, value) {
+      if (value === '') {
+        return;
+      }
+      if (!SEMVER_RE.test(value)) {
+        throw new Error(name + ' must match semantic version A.B.C.');
+      }
+    }
+
+    function updateHttpsWarning() {
+      const base = apiBaseInput.value.trim() || window.location.origin;
+      if (!base || base === 'null') {
+        httpsWarn.classList.remove('visible');
+        return;
+      }
+      const isLocal = base.startsWith('http://localhost') || base.startsWith('http://127.0.0.1');
+      const isHttps = base.startsWith('https://');
+      httpsWarn.classList.toggle('visible', Boolean(base) && !isHttps && !isLocal);
+    }
+
+    function addSensorRow() {
+      const fragment = sensorTemplate.content.cloneNode(true);
+      const card = fragment.querySelector('.sensor');
+      card.querySelector('.sensor-title').textContent = 'Sensor ' + (sensorList.children.length + 1);
+      card.querySelector('.removeSensorBtn').addEventListener('click', () => {
+        card.remove();
+        renumberSensors();
+        previewPayload();
+      });
+      card.querySelectorAll('input').forEach((input) => {
+        input.addEventListener('input', previewPayload);
+      });
+      sensorList.appendChild(fragment);
+      previewPayload();
+    }
+
+    function renumberSensors() {
+      Array.from(sensorList.children).forEach((card, i) => {
+        card.querySelector('.sensor-title').textContent = 'Sensor ' + (i + 1);
+      });
+    }
+
+    function buildPayload() {
+      const deviceId = deviceIdInput.value.trim();
+      const hardwareVersion = hardwareVersionInput.value.trim();
+
+      validateUuidOrEmpty('Device ID', deviceId);
+      validateSemverOrEmpty('Hardware version', hardwareVersion);
+
+      const payload = {
+        id: parseOptionalText(deviceIdInput.value),
+        location: parseOptionalText(locationInput.value),
+        hardware_version: parseOptionalText(hardwareVersionInput.value),
+        sensors: [],
+        key_label: parseOptionalText(keyLabelInput.value) || 'bootstrap',
+        key_expires_at: toIsoOrNull(keyExpiresAtInput.value)
+      };
+
+      Array.from(sensorList.children).forEach((card, index) => {
+        const idValue = card.querySelector('.sensor-id').value.trim();
+        const nameValue = card.querySelector('.sensor-name').value.trim();
+        const firmwareValue = card.querySelector('.sensor-firmware').value.trim();
+        const minValue = parseOptionalNumber(card.querySelector('.sensor-min').value);
+        const maxValue = parseOptionalNumber(card.querySelector('.sensor-max').value);
+
+        if (nameValue === '') {
+          throw new Error('Sensor ' + (index + 1) + ': Name is required.');
+        }
+        validateUuidOrEmpty('Sensor ' + (index + 1) + ' ID', idValue);
+        validateSemverOrEmpty('Sensor ' + (index + 1) + ' firmware version', firmwareValue);
+        if (minValue !== null && maxValue !== null && maxValue < minValue) {
+          throw new Error('Sensor ' + (index + 1) + ': max must be greater than or equal to min.');
+        }
+
+        payload.sensors.push({
+          id: parseOptionalText(idValue),
+          name: nameValue,
+          unit: parseOptionalText(card.querySelector('.sensor-unit').value),
+          type: parseOptionalText(card.querySelector('.sensor-type').value),
+          firmware_version: parseOptionalText(firmwareValue),
+          min: minValue,
+          max: maxValue
+        });
+      });
+
+      if (payload.id === null) {
+        delete payload.id;
+      }
+      if (payload.key_expires_at === null) {
+        delete payload.key_expires_at;
+      }
+
+      return payload;
+    }
+
+    function previewPayload() {
+      try {
+        const payload = buildPayload();
+        requestPreview.textContent = JSON.stringify(payload, null, 2);
+        statusBox.textContent = '';
+      } catch (err) {
+        requestPreview.textContent = 'Validation warning: ' + err.message;
+      }
+    }
+
+    async function submit() {
+      try {
+        const baseUrl = (apiBaseInput.value.trim() || window.location.origin).replace(/\/$/, '');
+        const key = provisionerKeyInput.value.trim();
+        if (!baseUrl || baseUrl === 'null') {
+          throw new Error('API Base URL is required when opened via file://.');
+        }
+        if (!key) {
+          throw new Error('Provisioner key is required.');
+        }
+
+        const payload = buildPayload();
+        requestPreview.textContent = JSON.stringify(payload, null, 2);
+
+        const res = await fetch(baseUrl + '/devices/register', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Provisioner-Key': key
+          },
+          cache: 'no-store',
+          body: JSON.stringify(payload)
+        });
+
+        const text = await res.text();
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch (_) {
+          data = { raw: text };
+        }
+        lastResponse = data;
+        responseBox.textContent = JSON.stringify(data, null, 2);
+
+        if (res.ok) {
+          setStatus('Device registration successful.', true);
+          provisionerKeyInput.value = '';
+        } else {
+          setStatus('Request failed: HTTP ' + res.status, false);
+        }
+      } catch (err) {
+        setStatus(err.message, false);
+      }
+    }
+
+    async function copyReturnedApiKey() {
+      if (!lastResponse || !lastResponse.api_key) {
+        setStatus('No api_key available to copy.', false);
+        return;
+      }
+      try {
+        await navigator.clipboard.writeText(lastResponse.api_key);
+        setStatus('api_key copied to clipboard. Treat it as sensitive.', true);
+      } catch (_) {
+        setStatus('Clipboard copy failed. Copy manually from response panel.', false);
+      }
+    }
+
+    function resetForm() {
+      deviceIdInput.value = '';
+      locationInput.value = '';
+      hardwareVersionInput.value = '';
+      keyLabelInput.value = 'bootstrap';
+      keyExpiresAtInput.value = '';
+      provisionerKeyInput.value = '';
+      sensorList.innerHTML = '';
+      addSensorRow();
+      requestPreview.textContent = '{}';
+      responseBox.textContent = 'No request sent yet.';
+      lastResponse = null;
+      setStatus('', true);
+    }
+
+    [apiBaseInput, deviceIdInput, locationInput, hardwareVersionInput, keyLabelInput, keyExpiresAtInput]
+      .forEach((input) => input.addEventListener('input', previewPayload));
+
+    apiBaseInput.addEventListener('input', updateHttpsWarning);
+    addSensorBtn.addEventListener('click', addSensorRow);
+    submitBtn.addEventListener('click', submit);
+    clearBtn.addEventListener('click', resetForm);
+    copyApiKeyBtn.addEventListener('click', copyReturnedApiKey);
+
+    addSensorRow();
+    updateHttpsWarning();
+    previewPayload();
+  </script>
+</body>
+</html>

@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>Airbest Admin Sensor Lifecycle</title>
+  <style>
+    :root {
+      --bg-1: #f4efe6;
+      --bg-2: #dbeef3;
+      --panel: #fffefa;
+      --ink: #12252f;
+      --muted: #61747d;
+      --accent: #0e6f8d;
+      --accent-2: #d88928;
+      --danger: #c53b2c;
+      --ok: #17643a;
+      --line: #d4e2e7;
+      --shadow: 0 10px 26px rgba(18, 37, 47, 0.13);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 22px;
+      font-family: "Trebuchet MS", "Lucida Sans Unicode", "Verdana", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 12%, rgba(216, 137, 40, 0.24), transparent 35%),
+        radial-gradient(circle at 85% 18%, rgba(14, 111, 141, 0.2), transparent 34%),
+        linear-gradient(130deg, var(--bg-1), var(--bg-2));
+    }
+
+    .shell {
+      max-width: 1150px;
+      margin: 0 auto;
+      display: grid;
+      gap: 14px;
+    }
+
+    .hero,
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      box-shadow: var(--shadow);
+      animation: lift 320ms ease-out;
+    }
+
+    .hero {
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      right: -20px;
+      bottom: -50px;
+      width: 170px;
+      height: 170px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(14, 111, 141, 0.2), transparent 70%);
+      pointer-events: none;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 1.55rem;
+    }
+
+    .sub {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.45;
+      max-width: 85ch;
+    }
+
+    .card {
+      padding: 14px;
+    }
+
+    .card h2 {
+      margin: 0 0 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      font-size: 1.02rem;
+      color: var(--accent);
+    }
+
+    .warn {
+      margin-top: 10px;
+      border-left: 4px solid var(--accent-2);
+      background: #fff6e8;
+      color: #6e4b1f;
+      border-radius: 8px;
+      padding: 9px 10px;
+      display: none;
+    }
+
+    .warn.visible {
+      display: block;
+    }
+
+    .grid {
+      display: grid;
+      gap: 10px;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #24414a;
+      letter-spacing: 0.02em;
+    }
+
+    input,
+    button {
+      font: inherit;
+    }
+
+    input {
+      width: 100%;
+      border: 1px solid #b8ccd3;
+      border-radius: 10px;
+      padding: 9px 11px;
+      background: #ffffff;
+      color: var(--ink);
+    }
+
+    input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(14, 111, 141, 0.14);
+    }
+
+    .ops {
+      display: grid;
+      gap: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    }
+
+    .ops .card {
+      margin: 0;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    button {
+      border: 1px solid #9db4bc;
+      border-radius: 10px;
+      padding: 9px 13px;
+      cursor: pointer;
+      background: #f5f9fa;
+      color: var(--ink);
+      transition: transform 100ms ease, box-shadow 100ms ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 14px rgba(18, 37, 47, 0.13);
+    }
+
+    .primary {
+      background: linear-gradient(180deg, #0e6f8d, #0a5d75);
+      color: #fff;
+      border-color: #0a5d75;
+    }
+
+    .danger {
+      border-color: #efb4af;
+      background: #fff5f4;
+      color: var(--danger);
+    }
+
+    .status {
+      min-height: 20px;
+      font-weight: 700;
+    }
+
+    .status.ok {
+      color: var(--ok);
+    }
+
+    .status.err {
+      color: var(--danger);
+    }
+
+    pre {
+      margin: 0;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 350px;
+      overflow: auto;
+      background: #12252f;
+      color: #e8f5f8;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 0.84rem;
+      line-height: 1.38;
+    }
+
+    .mini {
+      color: var(--muted);
+      font-size: 0.8rem;
+      margin-top: 5px;
+      line-height: 1.35;
+    }
+
+    @keyframes lift {
+      from {
+        opacity: 0;
+        transform: translateY(7px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 760px) {
+      body {
+        padding: 10px;
+      }
+
+      h1 {
+        font-size: 1.28rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <section class="hero">
+      <h1>Admin Sensor Lifecycle</h1>
+      <p class="sub">Operate sensor lifecycle endpoints using a Provisioner key: add sensors later, replace sensors while preserving lineage, retire sensors, and list full device sensor history.</p>
+      <p class="mini">This page is stateless and does not store secret keys in local storage, cookies, or URL query strings.</p>
+      <div id="httpsWarn" class="warn">Warning: API base is not HTTPS. Use HTTPS in non-local environments to protect provisioning credentials.</div>
+    </section>
+
+    <section class="card">
+      <h2>Connection & Auth</h2>
+      <div class="grid">
+        <div>
+          <label for="apiBase">API Base URL (optional)</label>
+          <input id="apiBase" type="text" value="" placeholder="Leave blank to use current origin" autocomplete="off" spellcheck="false">
+        </div>
+        <div>
+          <label for="provisionerKey">Provisioner Key</label>
+          <input id="provisionerKey" type="password" autocomplete="off" spellcheck="false" placeholder="X-Provisioner-Key">
+          <div class="mini">Sent in header only for each request. Never persisted by this page.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="ops">
+      <section class="card">
+        <h2>Add or Replace Sensor</h2>
+        <div class="grid">
+          <div>
+            <label for="addDeviceId">Device ID *</label>
+            <input id="addDeviceId" type="text" autocomplete="off" placeholder="Device UUID">
+          </div>
+          <div>
+            <label for="addSensorId">New Sensor ID (optional UUID)</label>
+            <input id="addSensorId" type="text" autocomplete="off" placeholder="Leave empty to auto-generate">
+          </div>
+          <div>
+            <label for="addName">Name *</label>
+            <input id="addName" type="text" maxlength="255" autocomplete="off" placeholder="ENS">
+          </div>
+          <div>
+            <label for="addUnit">Unit</label>
+            <input id="addUnit" type="text" maxlength="10" autocomplete="off" placeholder="ppm">
+          </div>
+          <div>
+            <label for="addType">Type</label>
+            <input id="addType" type="text" maxlength="50" autocomplete="off" placeholder="gas">
+          </div>
+          <div>
+            <label for="addFirmware">Firmware Version (A.B.C)</label>
+            <input id="addFirmware" type="text" maxlength="20" autocomplete="off" placeholder="2.0.1">
+          </div>
+          <div>
+            <label for="addMin">Min</label>
+            <input id="addMin" type="number" step="any" placeholder="0">
+          </div>
+          <div>
+            <label for="addMax">Max</label>
+            <input id="addMax" type="number" step="any" placeholder="100">
+          </div>
+          <div>
+            <label for="replaceSensorId">Replaces Sensor ID (optional UUID)</label>
+            <input id="replaceSensorId" type="text" autocomplete="off" placeholder="Old sensor UUID">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="addSensorBtn" class="primary" type="button">Submit Add/Replace</button>
+          <button id="clearAddBtn" type="button">Clear Form</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Retire Sensor</h2>
+        <div class="grid">
+          <div>
+            <label for="retireSensorId">Sensor ID *</label>
+            <input id="retireSensorId" type="text" autocomplete="off" placeholder="Sensor UUID">
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="retireBtn" class="danger" type="button">Retire Sensor</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>List Device Sensor Lineage</h2>
+        <div class="grid">
+          <div>
+            <label for="listDeviceId">Device ID *</label>
+            <input id="listDeviceId" type="text" autocomplete="off" placeholder="Device UUID">
+          </div>
+          <div>
+            <label for="includeInactive">Include Inactive</label>
+            <input id="includeInactive" type="checkbox" checked>
+            <div class="mini">Unchecked = only active sensors.</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="listBtn" class="primary" type="button">Fetch Lineage</button>
+        </div>
+      </section>
+    </section>
+
+    <section class="card">
+      <h2>Status</h2>
+      <div id="status" class="status" aria-live="polite"></div>
+    </section>
+
+    <section class="card">
+      <h2>Request</h2>
+      <pre id="requestBox">No request yet.</pre>
+    </section>
+
+    <section class="card">
+      <h2>Response</h2>
+      <pre id="responseBox">No response yet.</pre>
+    </section>
+  </div>
+
+  <script>
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const SEMVER_RE = /^\d+\.\d+\.\d+$/;
+
+    const apiBaseInput = document.getElementById('apiBase');
+    const provisionerKeyInput = document.getElementById('provisionerKey');
+    const addDeviceIdInput = document.getElementById('addDeviceId');
+    const addSensorIdInput = document.getElementById('addSensorId');
+    const addNameInput = document.getElementById('addName');
+    const addUnitInput = document.getElementById('addUnit');
+    const addTypeInput = document.getElementById('addType');
+    const addFirmwareInput = document.getElementById('addFirmware');
+    const addMinInput = document.getElementById('addMin');
+    const addMaxInput = document.getElementById('addMax');
+    const replaceSensorIdInput = document.getElementById('replaceSensorId');
+    const retireSensorIdInput = document.getElementById('retireSensorId');
+    const listDeviceIdInput = document.getElementById('listDeviceId');
+    const includeInactiveInput = document.getElementById('includeInactive');
+    const addSensorBtn = document.getElementById('addSensorBtn');
+    const clearAddBtn = document.getElementById('clearAddBtn');
+    const retireBtn = document.getElementById('retireBtn');
+    const listBtn = document.getElementById('listBtn');
+    const statusBox = document.getElementById('status');
+    const requestBox = document.getElementById('requestBox');
+    const responseBox = document.getElementById('responseBox');
+    const httpsWarn = document.getElementById('httpsWarn');
+
+    function setStatus(message, ok) {
+      statusBox.textContent = message;
+      statusBox.className = ok ? 'status ok' : 'status err';
+    }
+
+    function parseOptionalText(value) {
+      const v = value.trim();
+      return v === '' ? null : v;
+    }
+
+    function parseOptionalNumber(value) {
+      const v = value.trim();
+      return v === '' ? null : Number(v);
+    }
+
+    function validateUuid(name, value) {
+      if (!UUID_RE.test(value)) {
+        throw new Error(name + ' must be a valid UUID.');
+      }
+    }
+
+    function validateUuidOrEmpty(name, value) {
+      if (value.trim() === '') {
+        return;
+      }
+      validateUuid(name, value.trim());
+    }
+
+    function validateSemverOrEmpty(name, value) {
+      const v = value.trim();
+      if (v === '') {
+        return;
+      }
+      if (!SEMVER_RE.test(v)) {
+        throw new Error(name + ' must match semantic format A.B.C.');
+      }
+    }
+
+    function baseUrl() {
+      const value = (apiBaseInput.value.trim() || window.location.origin).replace(/\/$/, '');
+      if (!value || value === 'null') {
+        throw new Error('API Base URL is required when opened via file://.');
+      }
+      return value;
+    }
+
+    function provisionerKey() {
+      const key = provisionerKeyInput.value.trim();
+      if (!key) {
+        throw new Error('Provisioner key is required.');
+      }
+      return key;
+    }
+
+    function updateHttpsWarning() {
+      const base = apiBaseInput.value.trim() || window.location.origin;
+      if (!base || base === 'null') {
+        httpsWarn.classList.remove('visible');
+        return;
+      }
+      const local = base.startsWith('http://localhost') || base.startsWith('http://127.0.0.1');
+      const secure = base.startsWith('https://');
+      httpsWarn.classList.toggle('visible', Boolean(base) && !local && !secure);
+    }
+
+    function showReq(method, url, payload) {
+      requestBox.textContent = JSON.stringify({ method, url, payload }, null, 2);
+    }
+
+    function showRes(status, data) {
+      responseBox.textContent = JSON.stringify({ status, data }, null, 2);
+    }
+
+    async function callApi(method, url, payload) {
+      const key = provisionerKey();
+      const options = {
+        method,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Provisioner-Key': key
+        },
+        cache: 'no-store'
+      };
+      if (payload !== undefined) {
+        options.body = JSON.stringify(payload);
+      }
+
+      showReq(method, url, payload ?? null);
+      const response = await fetch(url, options);
+      const raw = await response.text();
+      let data;
+      try {
+        data = JSON.parse(raw);
+      } catch (_) {
+        data = { raw };
+      }
+      showRes(response.status, data);
+      if (!response.ok) {
+        throw new Error('HTTP ' + response.status + ': ' + (data.detail || 'Request failed'));
+      }
+      return data;
+    }
+
+    function buildAddPayload() {
+      const deviceId = addDeviceIdInput.value.trim();
+      const sensorId = addSensorIdInput.value.trim();
+      const name = addNameInput.value.trim();
+      const firmware = addFirmwareInput.value.trim();
+      const replaceId = replaceSensorIdInput.value.trim();
+      const min = parseOptionalNumber(addMinInput.value);
+      const max = parseOptionalNumber(addMaxInput.value);
+
+      if (!name) {
+        throw new Error('Sensor name is required.');
+      }
+      validateUuid('Device ID', deviceId);
+      validateUuidOrEmpty('Sensor ID', sensorId);
+      validateUuidOrEmpty('Replaces Sensor ID', replaceId);
+      validateSemverOrEmpty('Firmware version', firmware);
+      if (min !== null && max !== null && max < min) {
+        throw new Error('Max must be greater than or equal to Min.');
+      }
+
+      const payload = {
+        id: parseOptionalText(sensorId),
+        name,
+        unit: parseOptionalText(addUnitInput.value),
+        type: parseOptionalText(addTypeInput.value),
+        firmware_version: parseOptionalText(firmware),
+        min,
+        max,
+        replaces_sensor_id: parseOptionalText(replaceId)
+      };
+
+      Object.keys(payload).forEach((k) => {
+        if (payload[k] === null) {
+          delete payload[k];
+        }
+      });
+
+      return { deviceId, payload };
+    }
+
+    async function submitAddReplace() {
+      try {
+        const { deviceId, payload } = buildAddPayload();
+        const url = baseUrl() + '/devices/' + deviceId + '/sensors';
+        const data = await callApi('POST', url, payload);
+        setStatus('Sensor add/replace succeeded.', true);
+        return data;
+      } catch (err) {
+        setStatus(err.message, false);
+      }
+    }
+
+    async function submitRetire() {
+      try {
+        const sensorId = retireSensorIdInput.value.trim();
+        validateUuid('Retire Sensor ID', sensorId);
+        const url = baseUrl() + '/sensors/' + sensorId + '/retire';
+        const data = await callApi('POST', url, {});
+        setStatus('Sensor retired.', true);
+        return data;
+      } catch (err) {
+        setStatus(err.message, false);
+      }
+    }
+
+    async function fetchLineage() {
+      try {
+        const deviceId = listDeviceIdInput.value.trim();
+        validateUuid('List Device ID', deviceId);
+        const includeInactive = includeInactiveInput.checked ? 'true' : 'false';
+        const url = baseUrl() + '/devices/' + deviceId + '/sensors?include_inactive=' + includeInactive;
+        const data = await callApi('GET', url);
+        setStatus('Lineage fetched.', true);
+        return data;
+      } catch (err) {
+        setStatus(err.message, false);
+      }
+    }
+
+    function clearAddForm() {
+      addSensorIdInput.value = '';
+      addNameInput.value = '';
+      addUnitInput.value = '';
+      addTypeInput.value = '';
+      addFirmwareInput.value = '';
+      addMinInput.value = '';
+      addMaxInput.value = '';
+      replaceSensorIdInput.value = '';
+      setStatus('Add/replace form cleared.', true);
+    }
+
+    apiBaseInput.addEventListener('input', updateHttpsWarning);
+    addSensorBtn.addEventListener('click', submitAddReplace);
+    retireBtn.addEventListener('click', submitRetire);
+    listBtn.addEventListener('click', fetchLineage);
+    clearAddBtn.addEventListener('click', clearAddForm);
+
+    updateHttpsWarning();
+  </script>
+</body>
+</html>
