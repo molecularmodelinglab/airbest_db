@@ -16,4 +16,8 @@ if [ ! -s "${CERT_FILE}" ] || [ ! -s "${KEY_FILE}" ]; then
     -subj "/CN=${SERVER_NAME}" >/dev/null 2>&1
 fi
 
+if [ "$#" -eq 0 ]; then
+  set -- nginx -g "daemon off;"
+fi
+
 exec "$@"
