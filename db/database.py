@@ -55,21 +55,72 @@ def get_db():
 
 def create_tables() -> None:
     """Create all tables and configure TimescaleDB (all steps idempotent)."""
-    import db.models  # noqa: F401 — registers model metadata on Base
+    import db.models as models
 
     with engine.connect() as conn:
         conn.execute(text("CREATE EXTENSION IF NOT EXISTS timescaledb CASCADE;"))
         conn.commit()
         log.info("TimescaleDB extension enabled.")
 
-    Base.metadata.create_all(bind=engine)
+    models.Base.metadata.create_all(bind=engine)
     log.info("Tables created / verified.")
+
+    with engine.connect() as conn:
+        conn.execute(text('ALTER TABLE "Device" ADD COLUMN IF NOT EXISTS hardware_version VARCHAR(20);'))
+        conn.execute(text('ALTER TABLE "Sensor" ADD COLUMN IF NOT EXISTS firmware_version VARCHAR(20);'))
+        conn.execute(text('ALTER TABLE "Sensor" ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;'))
+        conn.execute(text('ALTER TABLE "Sensor" ADD COLUMN IF NOT EXISTS installed_at TIMESTAMPTZ;'))
+        conn.execute(text('ALTER TABLE "Sensor" ADD COLUMN IF NOT EXISTS retired_at TIMESTAMPTZ;'))
+        conn.execute(
+            text(
+                """
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (
+                        SELECT 1 FROM pg_constraint
+                        WHERE conname = 'ck_device_hardware_version_semver'
+                    ) THEN
+                        ALTER TABLE "Device"
+                        ADD CONSTRAINT ck_device_hardware_version_semver
+                        CHECK (
+                            hardware_version IS NULL
+                            OR hardware_version ~ '^[0-9]+\\.[0-9]+\\.[0-9]+$'
+                        );
+                    END IF;
+                END
+                $$;
+                """
+            )
+        )
+        conn.execute(
+            text(
+                """
+                DO $$
+                BEGIN
+                    IF NOT EXISTS (
+                        SELECT 1 FROM pg_constraint
+                        WHERE conname = 'ck_sensor_firmware_version_semver'
+                    ) THEN
+                        ALTER TABLE "Sensor"
+                        ADD CONSTRAINT ck_sensor_firmware_version_semver
+                        CHECK (
+                            firmware_version IS NULL
+                            OR firmware_version ~ '^[0-9]+\\.[0-9]+\\.[0-9]+$'
+                        );
+                    END IF;
+                END
+                $$;
+                """
+            )
+        )
+        conn.commit()
+        log.info("Version columns and semantic-version constraints ready.")
 
     with engine.connect() as conn:
         conn.execute(
             text(
                 "SELECT create_hypertable("
-                "  '\"Measurement\"', "
+                "  '\"Measurement\"'::regclass, "
                 "  by_range('created_at'), "
                 "  if_not_exists => TRUE"
                 ");"

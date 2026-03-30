@@ -2,10 +2,9 @@ FROM python:3.12-slim
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY db/requirements.txt /app/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
 
-COPY database.py .
-COPY models.py .
+COPY db /app/db
 
-CMD ["python", "database.py"]
+CMD ["python", "-m", "db.database"]

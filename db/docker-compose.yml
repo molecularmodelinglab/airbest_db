@@ -10,7 +10,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "${POSTGRES_PORT:-5434}:5434"
+      - "${POSTGRES_PORT:-5434}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -20,15 +20,35 @@ services:
       retries: 5
 
   app:
-    build: .
+    build:
+      context: ..
+      dockerfile: db/Dockerfile
     container_name: airbest_app
     env_file:
       - .env
     environment:
       POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
     depends_on:
       db:
         condition: service_healthy
+    restart: on-failure
+
+  api:
+    build:
+      context: ..
+      dockerfile: db/Dockerfile.api
+    container_name: airbest_api
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${API_PORT:-8001}:8000"
     restart: on-failure
 
 volumes:
