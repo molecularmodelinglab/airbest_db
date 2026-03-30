@@ -48,8 +48,29 @@ services:
       db:
         condition: service_healthy
     ports:
-      - "${API_PORT:-8001}:8000"
+      - "127.0.0.1:${API_PORT:-8001}:8000"
     restart: on-failure
+
+  nginx:
+    build:
+      context: ..
+      dockerfile: db/nginx/Dockerfile
+    container_name: airbest_nginx
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      NGINX_SERVER_NAME: ${NGINX_SERVER_NAME:-localhost}
+      TLS_CERT_DAYS: ${TLS_CERT_DAYS:-365}
+    ports:
+      - "${NGINX_HTTP_PORT:-80}:80"
+      - "${NGINX_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/certs:/etc/nginx/certs
+      - ../api/register.html:/usr/share/nginx/html/register.html:ro
+      - ../api/sensor_lifecycle.html:/usr/share/nginx/html/sensor_lifecycle.html:ro
+    restart: unless-stopped
 
 volumes:
   postgres_data:
