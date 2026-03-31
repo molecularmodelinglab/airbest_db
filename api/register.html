@@ -322,8 +322,44 @@
           <input id="location" type="text" maxlength="255" placeholder="Field Site A" autocomplete="off">
         </div>
         <div>
-          <label for="hardwareVersion">Hardware Version (A.B.C)</label>
-          <input id="hardwareVersion" type="text" maxlength="20" placeholder="1.4.2" autocomplete="off">
+          <label for="deviceVersion">Device Version (A.B.C)</label>
+          <input id="deviceVersion" type="text" maxlength="20" placeholder="1.4.2" autocomplete="off">
+        </div>
+        <div>
+          <label for="sensingMedium">Sensing Medium</label>
+          <input id="sensingMedium" type="text" maxlength="100" placeholder="air" autocomplete="off">
+        </div>
+        <div>
+          <label for="sensingAnalytes">Sensing Analytes (comma-separated)</label>
+          <input id="sensingAnalytes" type="text" maxlength="1000" placeholder="O3, NO2, PM2.5" autocomplete="off">
+        </div>
+        <div>
+          <label for="microcontroller">Microcontroller</label>
+          <input id="microcontroller" type="text" maxlength="100" placeholder="ESP32" autocomplete="off">
+        </div>
+        <div>
+          <label for="firmwareName">Firmware Name</label>
+          <input id="firmwareName" type="text" maxlength="255" placeholder="airbest_sensor" autocomplete="off">
+        </div>
+        <div>
+          <label for="firmwareType">Firmware Type</label>
+          <input id="firmwareType" type="text" maxlength="50" placeholder="ino" autocomplete="off">
+        </div>
+        <div>
+          <label for="firmwareVer">Firmware Ver (commit)</label>
+          <input id="firmwareVer" type="text" maxlength="100" placeholder="a1b2c3d" autocomplete="off">
+        </div>
+        <div>
+          <label for="numFans">Number of Fans</label>
+          <input id="numFans" type="number" min="0" step="1" placeholder="1">
+        </div>
+        <div>
+          <label for="batteryPowered">Battery Powered</label>
+          <input id="batteryPowered" type="checkbox">
+        </div>
+        <div>
+          <label for="plugIn">Plug-In Powered</label>
+          <input id="plugIn" type="checkbox">
         </div>
         <div>
           <label for="keyLabel">Bootstrap Key Label</label>
@@ -384,16 +420,16 @@
           <input class="sensor-name" type="text" maxlength="255" required autocomplete="off">
         </div>
         <div>
-          <label>Unit</label>
-          <input class="sensor-unit" type="text" maxlength="10" placeholder="ppm" autocomplete="off">
+          <label>Channels *</label>
+          <input class="sensor-num-channels" type="number" min="1" step="1" value="1">
         </div>
         <div>
           <label>Type</label>
           <input class="sensor-type" type="text" maxlength="50" placeholder="ENS" autocomplete="off">
         </div>
         <div>
-          <label>Firmware Version (A.B.C)</label>
-          <input class="sensor-firmware" type="text" maxlength="20" placeholder="2.0.1" autocomplete="off">
+          <label>Channel Unit</label>
+          <input class="sensor-channel-unit" type="text" maxlength="20" placeholder="ppm" autocomplete="off">
         </div>
         <div>
           <label>Min</label>
@@ -415,7 +451,16 @@
     const provisionerKeyInput = document.getElementById('provisionerKey');
     const deviceIdInput = document.getElementById('deviceId');
     const locationInput = document.getElementById('location');
-    const hardwareVersionInput = document.getElementById('hardwareVersion');
+    const deviceVersionInput = document.getElementById('deviceVersion');
+    const sensingMediumInput = document.getElementById('sensingMedium');
+    const sensingAnalytesInput = document.getElementById('sensingAnalytes');
+    const microcontrollerInput = document.getElementById('microcontroller');
+    const firmwareNameInput = document.getElementById('firmwareName');
+    const firmwareTypeInput = document.getElementById('firmwareType');
+    const firmwareVerInput = document.getElementById('firmwareVer');
+    const numFansInput = document.getElementById('numFans');
+    const batteryPoweredInput = document.getElementById('batteryPowered');
+    const plugInInput = document.getElementById('plugIn');
     const keyLabelInput = document.getElementById('keyLabel');
     const keyExpiresAtInput = document.getElementById('keyExpiresAt');
     const sensorList = document.getElementById('sensorList');
@@ -507,15 +552,24 @@
 
     function buildPayload() {
       const deviceId = deviceIdInput.value.trim();
-      const hardwareVersion = hardwareVersionInput.value.trim();
+      const deviceVersion = deviceVersionInput.value.trim();
 
       validateUuidOrEmpty('Device ID', deviceId);
-      validateSemverOrEmpty('Hardware version', hardwareVersion);
+      validateSemverOrEmpty('Device version', deviceVersion);
 
       const payload = {
         id: parseOptionalText(deviceIdInput.value),
         location: parseOptionalText(locationInput.value),
-        hardware_version: parseOptionalText(hardwareVersionInput.value),
+        sensing_medium: parseOptionalText(sensingMediumInput.value),
+        sensing_analytes: parseOptionalText(sensingAnalytesInput.value),
+        microcontroller: parseOptionalText(microcontrollerInput.value),
+        firmware_name: parseOptionalText(firmwareNameInput.value),
+        firmware_type: parseOptionalText(firmwareTypeInput.value),
+        firmware_ver: parseOptionalText(firmwareVerInput.value),
+        battery_powered: batteryPoweredInput.checked,
+        plug_in: plugInInput.checked,
+        num_fans: parseOptionalNumber(numFansInput.value),
+        device_version: parseOptionalText(deviceVersionInput.value),
         sensors: [],
         key_label: parseOptionalText(keyLabelInput.value) || 'bootstrap',
         key_expires_at: toIsoOrNull(keyExpiresAtInput.value)
@@ -524,7 +578,8 @@
       Array.from(sensorList.children).forEach((card, index) => {
         const idValue = card.querySelector('.sensor-id').value.trim();
         const nameValue = card.querySelector('.sensor-name').value.trim();
-        const firmwareValue = card.querySelector('.sensor-firmware').value.trim();
+        const numChannelsRaw = card.querySelector('.sensor-num-channels').value.trim();
+        const numChannels = numChannelsRaw === '' ? 1 : Number(numChannelsRaw);
         const minValue = parseOptionalNumber(card.querySelector('.sensor-min').value);
         const maxValue = parseOptionalNumber(card.querySelector('.sensor-max').value);
 
@@ -532,7 +587,9 @@
           throw new Error('Sensor ' + (index + 1) + ': Name is required.');
         }
         validateUuidOrEmpty('Sensor ' + (index + 1) + ' ID', idValue);
-        validateSemverOrEmpty('Sensor ' + (index + 1) + ' firmware version', firmwareValue);
+        if (!Number.isInteger(numChannels) || numChannels < 1) {
+          throw new Error('Sensor ' + (index + 1) + ': channels must be an integer >= 1.');
+        }
         if (minValue !== null && maxValue !== null && maxValue < minValue) {
           throw new Error('Sensor ' + (index + 1) + ': max must be greater than or equal to min.');
         }
@@ -540,9 +597,9 @@
         payload.sensors.push({
           id: parseOptionalText(idValue),
           name: nameValue,
-          unit: parseOptionalText(card.querySelector('.sensor-unit').value),
           type: parseOptionalText(card.querySelector('.sensor-type').value),
-          firmware_version: parseOptionalText(firmwareValue),
+          num_channels: numChannels,
+          channel_unit: parseOptionalText(card.querySelector('.sensor-channel-unit').value),
           min: minValue,
           max: maxValue
         });
@@ -553,6 +610,9 @@
       }
       if (payload.key_expires_at === null) {
         delete payload.key_expires_at;
+      }
+      if (payload.num_fans === null) {
+        delete payload.num_fans;
       }
 
       return payload;
