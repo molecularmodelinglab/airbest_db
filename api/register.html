@@ -689,7 +689,6 @@
     function resetForm() {
       deviceIdInput.value = '';
       locationInput.value = '';
-      hardwareVersionInput.value = '';
       keyLabelInput.value = 'bootstrap';
       keyExpiresAtInput.value = '';
       provisionerKeyInput.value = '';
@@ -701,7 +700,7 @@
       setStatus('', true);
     }
 
-    [apiBaseInput, deviceIdInput, locationInput, hardwareVersionInput, keyLabelInput, keyExpiresAtInput]
+    [apiBaseInput, deviceIdInput, locationInput, deviceVersionInput, keyLabelInput, keyExpiresAtInput]
       .forEach((input) => input.addEventListener('input', previewPayload));
 
     apiBaseInput.addEventListener('input', updateHttpsWarning);
