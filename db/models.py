@@ -10,15 +10,24 @@ class Device(Base):
     __tablename__ = "Device"
     __table_args__ = (
         CheckConstraint(
-            "hardware_version IS NULL OR hardware_version ~ '^[0-9]+\\.[0-9]+\\.[0-9]+$'",
-            name="ck_device_hardware_version_semver",
+            "device_version IS NULL OR device_version ~ '^[0-9]+\\.[0-9]+\\.[0-9]+$'",
+            name="ck_device_device_version_semver",
         ),
     )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, unique=True, nullable=False)
     location = Column(String(255), nullable=True)
     active_sensors = Column(Integer, nullable=True)
-    hardware_version = Column(String(20), nullable=True)
+    sensing_medium = Column(String(100), nullable=True)
+    sensing_analytes = Column(String(1000), nullable=True)
+    microcontroller = Column(String(100), nullable=True)
+    firmware_name = Column(String(255), nullable=True)
+    firmware_type = Column(String(50), nullable=True)
+    firmware_ver = Column(String(100), nullable=True)
+    battery_powered = Column(Boolean, nullable=True)
+    plug_in = Column(Boolean, nullable=True)
+    num_fans = Column(Integer, nullable=True)
+    device_version = Column(String(20), nullable=True)
 
     sensors = relationship("Sensor", back_populates="device", cascade="all, delete-orphan")
     credentials = relationship("DeviceCredential", back_populates="device", cascade="all, delete-orphan")
@@ -48,46 +57,56 @@ class DeviceCredential(Base):
 
 class Sensor(Base):
     __tablename__ = "Sensor"
-    __table_args__ = (
-        CheckConstraint(
-            "firmware_version IS NULL OR firmware_version ~ '^[0-9]+\\.[0-9]+\\.[0-9]+$'",
-            name="ck_sensor_firmware_version_semver",
-        ),
-    )
 
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, unique=True, nullable=False)
     name = Column(String(255), nullable=False)
-    unit = Column(String(10), nullable=True)
     type = Column(String(50), nullable=True)
-    firmware_version = Column(String(20), nullable=True)
     device_id = Column(UUID(as_uuid=True), ForeignKey("Device.id", onupdate="NO ACTION", ondelete="NO ACTION"), nullable=False)
     min = Column(Float, nullable=True)
     max = Column(Float, nullable=True)
+    num_channels = Column(Integer, nullable=False, default=1)
     is_active = Column(Boolean, nullable=False, default=True)
     installed_at = Column(DateTime(timezone=True), nullable=True)
     retired_at = Column(DateTime(timezone=True), nullable=True)
 
     device = relationship("Device", back_populates="sensors")
-    measurements = relationship("Measurement", back_populates="sensor", cascade="all, delete-orphan")
+    channels = relationship("Channel", back_populates="sensor", cascade="all, delete-orphan")
 
     def __repr__(self):
-        return f"<Sensor id={self.id} name={self.name} unit={self.unit} active={self.is_active}>"
+        return f"<Sensor id={self.id} name={self.name} channels={self.num_channels} active={self.is_active}>"
+
+
+class Channel(Base):
+    __tablename__ = "Channel"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, unique=True, nullable=False)
+    sensor_id = Column(UUID(as_uuid=True), ForeignKey("Sensor.id", onupdate="NO ACTION", ondelete="CASCADE"), nullable=False)
+    unit = Column(String(20), nullable=True)
+    is_active = Column(Boolean, nullable=False, default=True)
+
+    sensor = relationship("Sensor", back_populates="channels")
+    measurements = relationship("Measurement", back_populates="channel", cascade="all, delete-orphan")
+
+    def __repr__(self):
+        return f"<Channel id={self.id} sensor_id={self.sensor_id} unit={self.unit} active={self.is_active}>"
 
 
 class Measurement(Base):
     __tablename__ = "Measurement"
     __table_args__ = (
-        # composite PK required by TimescaleDB — time column must be part of the key
-        PrimaryKeyConstraint("sensor_id", "created_at"),
-        # secondary index for queries filtered by sensor alone
-        Index("ix_measurement_sensor_id", "sensor_id"),
+        # composite PK keeps created_at as part of the unique key for TimescaleDB compatibility
+        PrimaryKeyConstraint("measurement_id", "created_at"),
+        Index("ix_measurement_channel_id", "channel_id"),
     )
 
-    sensor_id = Column(UUID(as_uuid=True), ForeignKey("Sensor.id", onupdate="NO ACTION", ondelete="NO ACTION"), nullable=False)
+    measurement_id = Column(UUID(as_uuid=True), default=uuid.uuid4, nullable=False)
+    channel_id = Column(UUID(as_uuid=True), ForeignKey("Channel.id", onupdate="NO ACTION", ondelete="NO ACTION"), nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False)
     value = Column(Float, nullable=False)
+    min = Column(Float, nullable=True)
+    max = Column(Float, nullable=True)
 
-    sensor = relationship("Sensor", back_populates="measurements")
+    channel = relationship("Channel", back_populates="measurements")
 
     def __repr__(self):
-        return f"<Measurement sensor_id={self.sensor_id} value={self.value} at={self.created_at}>"
+        return f"<Measurement id={self.measurement_id} channel_id={self.channel_id} value={self.value} at={self.created_at}>"
