@@ -1,8 +1,8 @@
-import uuid
-import hmac
 import hashlib
+import hmac
 import os
 import secrets
+import uuid
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
@@ -12,10 +12,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from db.database import get_db, wait_for_db
-from db.models import Device, DeviceCredential, Measurement, Sensor
+from db.models import Channel, Device, DeviceCredential, Measurement, Sensor
 
 
-SEMVER_PATTERN = r"^\d+\.\d+\.\d+$"
 ADMIN_API_KEY = os.getenv("ADMIN_API_KEY")
 PROVISIONER_API_KEY = os.getenv("PROVISIONER_API_KEY")
 SECURITY_ADMIN_API_KEY = os.getenv("SECURITY_ADMIN_API_KEY")
@@ -36,6 +35,7 @@ DEFAULT_CORS_ALLOWED_ORIGINS = [
     "http://127.0.0.1:8000",
     "http://127.0.0.1:8001",
 ]
+
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
@@ -79,7 +79,6 @@ def parse_origin_values(value: str | list[str] | None) -> list[str]:
         trimmed = value.strip()
         if not trimmed:
             return []
-        # Support both comma-separated strings and JSON-like array strings.
         if trimmed.startswith("[") and trimmed.endswith("]"):
             trimmed = trimmed[1:-1]
         parts = trimmed.split(",")
@@ -218,7 +217,7 @@ def get_authenticated_credential(
 
 
 class IngestPayload(BaseModel):
-    sensor_id: uuid.UUID
+    channel_id: uuid.UUID
     value: float = Field(..., description="Measured numeric value")
     created_at: datetime | None = Field(
         default=None,
@@ -229,9 +228,9 @@ class IngestPayload(BaseModel):
 class SensorRegistrationPayload(BaseModel):
     id: uuid.UUID | None = None
     name: str = Field(..., min_length=1, max_length=255)
-    unit: str | None = Field(default=None, max_length=10)
     type: str | None = Field(default=None, max_length=50)
-    firmware_version: str | None = Field(default=None, max_length=20)
+    num_channels: int = Field(default=1, ge=1)
+    channel_unit: str | None = Field(default=None, max_length=20)
     min: float | None = None
     max: float | None = None
 
@@ -239,7 +238,16 @@ class SensorRegistrationPayload(BaseModel):
 class DeviceRegistrationPayload(BaseModel):
     id: uuid.UUID | None = None
     location: str | None = Field(default=None, max_length=255)
-    hardware_version: str | None = Field(default=None, max_length=20)
+    sensing_medium: str | None = Field(default=None, max_length=100)
+    sensing_analytes: str | None = Field(default=None, max_length=1000)
+    microcontroller: str | None = Field(default=None, max_length=100)
+    firmware_name: str | None = Field(default=None, max_length=255)
+    firmware_type: str | None = Field(default=None, max_length=50)
+    firmware_ver: str | None = Field(default=None, max_length=100)
+    battery_powered: bool | None = None
+    plug_in: bool | None = None
+    num_fans: int | None = None
+    device_version: str | None = Field(default=None, max_length=20)
     sensors: list[SensorRegistrationPayload] = Field(default_factory=list)
     key_label: str | None = Field(default="bootstrap", max_length=100)
     key_expires_at: datetime | None = None
@@ -267,9 +275,9 @@ class DeviceCredentialIssueResponse(BaseModel):
 class SensorCreatePayload(BaseModel):
     id: uuid.UUID | None = None
     name: str = Field(..., min_length=1, max_length=255)
-    unit: str | None = Field(default=None, max_length=10)
     type: str | None = Field(default=None, max_length=50)
-    firmware_version: str | None = Field(default=None, max_length=20)
+    num_channels: int = Field(default=1, ge=1)
+    channel_unit: str | None = Field(default=None, max_length=20)
     min: float | None = None
     max: float | None = None
     replaces_sensor_id: uuid.UUID | None = None
@@ -278,6 +286,7 @@ class SensorCreatePayload(BaseModel):
 class SensorLifecycleResponse(BaseModel):
     sensor_id: uuid.UUID
     device_id: uuid.UUID
+    num_channels: int
     is_active: bool
     installed_at: datetime | None
     retired_at: datetime | None
@@ -350,49 +359,69 @@ def register_device(
     db: Session = Depends(get_db),
 ) -> DeviceRegistrationResponse:
     """Provision a new device identity and initial sensor inventory."""
-    validate_semver_field("hardware_version", payload.hardware_version)
+    validate_semver_field("device_version", payload.device_version)
     now = utcnow()
+
     for sensor in payload.sensors:
-        validate_semver_field("firmware_version", sensor.firmware_version)
         validate_sensor_thresholds(sensor.name, sensor.min, sensor.max)
 
     device = Device(
         id=payload.id or uuid.uuid4(),
         location=payload.location,
         active_sensors=len(payload.sensors),
-        hardware_version=payload.hardware_version,
+        sensing_medium=payload.sensing_medium,
+        sensing_analytes=payload.sensing_analytes,
+        microcontroller=payload.microcontroller,
+        firmware_name=payload.firmware_name,
+        firmware_type=payload.firmware_type,
+        firmware_ver=payload.firmware_ver,
+        battery_powered=payload.battery_powered,
+        plug_in=payload.plug_in,
+        num_fans=payload.num_fans,
+        device_version=payload.device_version,
     )
     db.add(device)
 
     for sensor_payload in payload.sensors:
+        sensor_id = sensor_payload.id or uuid.uuid4()
         db.add(
             Sensor(
-                id=sensor_payload.id or uuid.uuid4(),
+                id=sensor_id,
                 name=sensor_payload.name,
-                unit=sensor_payload.unit,
                 type=sensor_payload.type,
-                firmware_version=sensor_payload.firmware_version,
                 device_id=device.id,
                 min=sensor_payload.min,
                 max=sensor_payload.max,
+                num_channels=sensor_payload.num_channels,
                 is_active=True,
                 installed_at=now,
                 retired_at=None,
             )
         )
 
+        for _ in range(sensor_payload.num_channels):
+            db.add(
+                Channel(
+                    id=uuid.uuid4(),
+                    sensor_id=sensor_id,
+                    unit=sensor_payload.channel_unit,
+                    is_active=True,
+                )
+            )
+
     key_id, secret, api_key = build_api_key()
-    credential = DeviceCredential(
-        device_id=device.id,
-        key_id=key_id,
-        secret_hash=hash_device_secret(secret),
-        label=payload.key_label,
-        is_active=True,
-        created_at=utcnow(),
-        expires_at=normalize_timestamp(payload.key_expires_at) if payload.key_expires_at else None,
-        last_used_at=None,
+    db.add(
+        DeviceCredential(
+            device_id=device.id,
+            key_id=key_id,
+            secret_hash=hash_device_secret(secret),
+            label=payload.key_label,
+            is_active=True,
+            created_at=utcnow(),
+            expires_at=normalize_timestamp(payload.key_expires_at) if payload.key_expires_at else None,
+            last_used_at=None,
+        )
     )
-    db.add(credential)
 
     try:
         db.commit()
@@ -427,7 +456,7 @@ def register_device(
         401: {"description": "Missing or invalid provisioner key."},
         404: {"description": "Device or replacement sensor not found."},
         409: {"description": "Conflicting sensor ID."},
-        422: {"description": "Invalid semantic version or sensor thresholds."},
+        422: {"description": "Invalid sensor thresholds or channel count."},
     },
 )
 def add_sensor_to_device(
@@ -441,7 +470,6 @@ def add_sensor_to_device(
     if device is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
 
-    validate_semver_field("firmware_version", payload.firmware_version)
     validate_sensor_thresholds(payload.name, payload.min, payload.max)
 
     now = utcnow()
@@ -456,20 +484,31 @@ def add_sensor_to_device(
             replaced_sensor.is_active = False
             replaced_sensor.retired_at = now
 
+    sensor_id = payload.id or uuid.uuid4()
     sensor = Sensor(
-        id=payload.id or uuid.uuid4(),
+        id=sensor_id,
         name=payload.name,
-        unit=payload.unit,
         type=payload.type,
-        firmware_version=payload.firmware_version,
         device_id=device_id,
         min=payload.min,
         max=payload.max,
+        num_channels=payload.num_channels,
         is_active=True,
         installed_at=now,
         retired_at=None,
     )
     db.add(sensor)
+
+    for _ in range(payload.num_channels):
+        db.add(
+            Channel(
+                id=uuid.uuid4(),
+                sensor_id=sensor_id,
+                unit=payload.channel_unit,
+                is_active=True,
+            )
+        )
+
     refresh_active_sensor_count(db, device_id)
 
     try:
@@ -488,6 +527,7 @@ def add_sensor_to_device(
     return SensorLifecycleResponse(
         sensor_id=sensor.id,
         device_id=device_id,
+        num_channels=sensor.num_channels,
         is_active=sensor.is_active,
         installed_at=sensor.installed_at,
         retired_at=sensor.retired_at,
@@ -539,6 +579,7 @@ def retire_sensor(
     return SensorLifecycleResponse(
         sensor_id=sensor.id,
         device_id=sensor.device_id,
+        num_channels=sensor.num_channels,
         is_active=sensor.is_active,
         installed_at=sensor.installed_at,
         retired_at=sensor.retired_at,
@@ -568,7 +609,7 @@ def list_device_sensors(
     _provisioner: None = Depends(require_provisioner),
     db: Session = Depends(get_db),
 ) -> dict[str, object]:
-    """Return per-device sensor lineage data for operations and analytics."""
+    """Return per-device sensor and channel lineage data for operations and analytics."""
     device = db.get(Device, device_id)
     if device is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Device not found")
@@ -586,12 +627,19 @@ def list_device_sensors(
             {
                 "id": str(sensor.id),
                 "name": sensor.name,
-                "unit": sensor.unit,
                 "type": sensor.type,
-                "firmware_version": sensor.firmware_version,
+                "num_channels": sensor.num_channels,
                 "is_active": sensor.is_active,
                 "installed_at": sensor.installed_at.isoformat() if sensor.installed_at else None,
                 "retired_at": sensor.retired_at.isoformat() if sensor.retired_at else None,
+                "channels": [
+                    {
+                        "id": str(channel.id),
+                        "unit": channel.unit,
+                        "is_active": channel.is_active,
+                    }
+                    for channel in sensor.channels
+                ],
             }
             for sensor in sensors
         ],
@@ -703,15 +751,15 @@ def revoke_device_key(
     summary="Ingest measurement",
     description=(
         "Device endpoint to write a single measurement. Requires device API key and "
-        "enforces that the sensor belongs to the authenticated device and is active."
+        "enforces that the channel belongs to the authenticated device and is active."
     ),
     tags=["Ingest"],
     responses={
         201: {"description": "Measurement ingested."},
         401: {"description": "Missing/invalid/expired device key."},
-        403: {"description": "Device not allowed for this sensor."},
-        404: {"description": "Sensor not found."},
-        409: {"description": "Duplicate measurement key or inactive sensor."},
+        403: {"description": "Device not allowed for this channel."},
+        404: {"description": "Channel not found."},
+        409: {"description": "Duplicate measurement key or inactive sensor/channel."},
     },
 )
 def ingest_measurement(
@@ -719,32 +767,42 @@ def ingest_measurement(
     credential: DeviceCredential = Depends(get_authenticated_credential),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
-    """Persist one sensor measurement for the authenticated device."""
-    sensor = db.get(Sensor, payload.sensor_id)
+    """Persist one channel measurement for the authenticated device."""
+    channel = db.get(Channel, payload.channel_id)
+    if channel is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Channel not found",
+        )
+
+    sensor = db.get(Sensor, channel.sensor_id)
     if sensor is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Sensor not found",
+            detail="Sensor not found for channel",
         )
 
     if sensor.device_id != credential.device_id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Device is not allowed to write for this sensor",
+            detail="Device is not allowed to write for this channel",
         )
 
-    if not sensor.is_active:
+    if not sensor.is_active or not channel.is_active:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="Sensor is retired or inactive",
+            detail="Sensor or channel is inactive",
         )
 
     timestamp = normalize_timestamp(payload.created_at)
 
     measurement = Measurement(
-        sensor_id=payload.sensor_id,
+        measurement_id=uuid.uuid4(),
+        channel_id=payload.channel_id,
         created_at=timestamp,
         value=payload.value,
+        min=sensor.min,
+        max=sensor.max,
     )
 
     credential.last_used_at = utcnow()
@@ -760,7 +818,8 @@ def ingest_measurement(
 
     return {
         "message": "measurement ingested",
+        "measurement_id": str(measurement.measurement_id),
         "device_id": str(credential.device_id),
-        "sensor_id": str(payload.sensor_id),
+        "channel_id": str(payload.channel_id),
         "created_at": timestamp.isoformat(),
     }
