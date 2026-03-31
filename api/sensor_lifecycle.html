@@ -284,16 +284,16 @@
             <input id="addName" type="text" maxlength="255" autocomplete="off" placeholder="ENS">
           </div>
           <div>
-            <label for="addUnit">Unit</label>
-            <input id="addUnit" type="text" maxlength="10" autocomplete="off" placeholder="ppm">
+            <label for="addNumChannels">Channels *</label>
+            <input id="addNumChannels" type="number" min="1" step="1" value="1">
           </div>
           <div>
             <label for="addType">Type</label>
             <input id="addType" type="text" maxlength="50" autocomplete="off" placeholder="gas">
           </div>
           <div>
-            <label for="addFirmware">Firmware Version (A.B.C)</label>
-            <input id="addFirmware" type="text" maxlength="20" autocomplete="off" placeholder="2.0.1">
+            <label for="addChannelUnit">Channel Unit</label>
+            <input id="addChannelUnit" type="text" maxlength="20" autocomplete="off" placeholder="ppm">
           </div>
           <div>
             <label for="addMin">Min</label>
@@ -371,9 +371,9 @@
     const addDeviceIdInput = document.getElementById('addDeviceId');
     const addSensorIdInput = document.getElementById('addSensorId');
     const addNameInput = document.getElementById('addName');
-    const addUnitInput = document.getElementById('addUnit');
+    const addNumChannelsInput = document.getElementById('addNumChannels');
     const addTypeInput = document.getElementById('addType');
-    const addFirmwareInput = document.getElementById('addFirmware');
+    const addChannelUnitInput = document.getElementById('addChannelUnit');
     const addMinInput = document.getElementById('addMin');
     const addMaxInput = document.getElementById('addMax');
     const replaceSensorIdInput = document.getElementById('replaceSensorId');
@@ -496,7 +496,8 @@
       const deviceId = addDeviceIdInput.value.trim();
       const sensorId = addSensorIdInput.value.trim();
       const name = addNameInput.value.trim();
-      const firmware = addFirmwareInput.value.trim();
+      const numChannelsRaw = addNumChannelsInput.value.trim();
+      const numChannels = numChannelsRaw === '' ? 1 : Number(numChannelsRaw);
       const replaceId = replaceSensorIdInput.value.trim();
       const min = parseOptionalNumber(addMinInput.value);
       const max = parseOptionalNumber(addMaxInput.value);
@@ -507,7 +508,9 @@
       validateUuid('Device ID', deviceId);
       validateUuidOrEmpty('Sensor ID', sensorId);
       validateUuidOrEmpty('Replaces Sensor ID', replaceId);
-      validateSemverOrEmpty('Firmware version', firmware);
+      if (!Number.isInteger(numChannels) || numChannels < 1) {
+        throw new Error('Channels must be an integer >= 1.');
+      }
       if (min !== null && max !== null && max < min) {
         throw new Error('Max must be greater than or equal to Min.');
       }
@@ -515,9 +518,9 @@
       const payload = {
         id: parseOptionalText(sensorId),
         name,
-        unit: parseOptionalText(addUnitInput.value),
+        num_channels: numChannels,
         type: parseOptionalText(addTypeInput.value),
-        firmware_version: parseOptionalText(firmware),
+        channel_unit: parseOptionalText(addChannelUnitInput.value),
         min,
         max,
         replaces_sensor_id: parseOptionalText(replaceId)
@@ -574,9 +577,9 @@
     function clearAddForm() {
       addSensorIdInput.value = '';
       addNameInput.value = '';
-      addUnitInput.value = '';
+      addNumChannelsInput.value = '1';
       addTypeInput.value = '';
-      addFirmwareInput.value = '';
+      addChannelUnitInput.value = '';
       addMinInput.value = '';
       addMaxInput.value = '';
       replaceSensorIdInput.value = '';
