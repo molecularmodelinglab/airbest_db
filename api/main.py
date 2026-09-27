@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, Header, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -322,6 +323,11 @@ app.add_middleware(
 def startup_check() -> None:
     validate_runtime_config()
     wait_for_db()
+
+
+@app.get("/doc", include_in_schema=False)
+def documentation() -> RedirectResponse:
+    return RedirectResponse(url=app.docs_url or "/docs")
 
 
 @app.get(
